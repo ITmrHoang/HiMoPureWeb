@@ -1,0 +1,22 @@
+<div class="section">
+  <h2 class="section-title">🧹 Trình diệt Element
+    <button class="reset-site-btn" id="pickElementBtn" title="Chọn phần tử trên trang">🎯 Bắt Element</button>
+  </h2>
+  
+  <div class="add-domain">
+    <input type="text" id="selectorInput" placeholder="vd: .ads-banner, #sp-pop-up" autocomplete="off">
+    <button id="addSelectorBtn">+ Thêm</button>
+  </div>
+  
+  <div class="site-config-note" style="margin-bottom: 8px;">
+    <span>Danh sách các thành phần (CSS) bị ẩn trên trang này</span>
+  </div>
+
+  <div class="whitelist-container" id="selectorContainer">
+    <div class="empty-state" id="emptySelector">
+      <span>Chưa chặn element nào</span>
+    </div>
+  </div>
+</div>
+
+<script src="element-blocker.js"></script>

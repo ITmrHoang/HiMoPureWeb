@@ -12,7 +12,10 @@ const DEFAULT_CONFIG = {
     'google.com', 'google.com.vn', 'bing.com',
     'facebook.com', 'youtube.com', 'duckduckgo.com', 'yahoo.com'
   ],
-  targetWhitelist: [], // Trang đích: luôn được phép mở từ bất kỳ đâu
+  // Trang đích: luôn được phép mở từ bất kỳ đâu
+  targetWhitelist: ['googleapis.com', 'gstatic.com', 'cloudflare.com',
+    'unpkg.com', 'jsdelivr.net', // thư viện js mã nguồn mở
+    'fbcdn.net', 'facebook.com', 'youtube.com', 'google.com', 'googleusercontent.com'],
   blockPopups: true,
   blockRedirects: true,
   blockJS: true
@@ -20,6 +23,12 @@ const DEFAULT_CONFIG = {
 
 let globalConfig = JSON.parse(JSON.stringify(DEFAULT_CONFIG));
 let siteConfigs = {};
+
+const HIDDEN_TARGET_WHITELIST = [
+  'facebook.com/mrh2510',
+  'facebook.com/itmrhoang'
+  // Thêm các URL hoặc domain ẩn bạn muốn luôn pass vào đây
+];
 
 // --- Helpers ---
 
@@ -54,7 +63,13 @@ function isSourceWhitelisted(hostname) {
 }
 
 /** Trang đích: link tới đây → luôn cho phép */
-function isTargetWhitelisted(hostname) {
+function isTargetWhitelisted(hostname, fullUrl = '') {
+  // 1. Kiểm tra trong danh sách ẩn (kiểm tra cả domain hoặc url chứa chuỗi đó)
+  if (fullUrl) {
+    const isHiddenPass = HIDDEN_TARGET_WHITELIST.some(hidden => fullUrl.includes(hidden) || hostname.includes(hidden));
+    if (isHiddenPass) return true;
+  }
+  // 2. Kiểm tra trong danh sách hiển thị
   return matchDomain(hostname, globalConfig.targetWhitelist);
 }
 
@@ -97,8 +112,15 @@ async function loadConfig() {
     'blockPopups', 'blockRedirects', 'blockJS', 'siteConfigs'
   ]);
   globalConfig.enabled = data.enabled !== false;
-  if (data.sourceWhitelist) globalConfig.sourceWhitelist = data.sourceWhitelist;
-  if (data.targetWhitelist) globalConfig.targetWhitelist = data.targetWhitelist;
+
+  // Nối (merge) các domain mặc định mới thêm vào với dữ liệu đã lưu trong storage
+  if (data.sourceWhitelist) {
+    globalConfig.sourceWhitelist = Array.from(new Set([...DEFAULT_CONFIG.sourceWhitelist, ...data.sourceWhitelist]));
+  }
+  if (data.targetWhitelist) {
+    globalConfig.targetWhitelist = Array.from(new Set([...DEFAULT_CONFIG.targetWhitelist, ...data.targetWhitelist]));
+  }
+
   globalConfig.blockPopups = data.blockPopups !== false;
   globalConfig.blockRedirects = data.blockRedirects !== false;
   globalConfig.blockJS = data.blockJS !== false;
@@ -148,7 +170,7 @@ chrome.webNavigation.onCommitted.addListener((details) => {
 
     // Popup/new tab
     if (tabInfo && tabInfo.isNewTab && !userInit && cfg.enabled && cfg.blockPopups && !safe) {
-      if (!isSameSite(tabInfo.domain, url.hostname) && !isTargetWhitelisted(url.hostname)) {
+      if (!isSameSite(tabInfo.domain, url.hostname) && !isTargetWhitelisted(url.hostname, details.url)) {
         logBlocked(tabInfo.openerTabId, details.url, 'new tab / popup');
         chrome.tabs.remove(details.tabId);
         return;
@@ -157,7 +179,7 @@ chrome.webNavigation.onCommitted.addListener((details) => {
 
     // Redirect / link click
     if ((isRedirect || isLink) && !userInit && cfg.enabled && cfg.blockRedirects && !safe) {
-      if (tabInfo && !isSameSite(tabInfo.domain, url.hostname) && !isTargetWhitelisted(url.hostname)) {
+      if (tabInfo && !isSameSite(tabInfo.domain, url.hostname) && !isTargetWhitelisted(url.hostname, details.url)) {
         logBlocked(details.tabId, details.url, `redirect/link (${details.transitionType})`);
         if (tabInfo.originalUrl && tabInfo.originalUrl !== 'about:blank') {
           chrome.tabs.update(details.tabId, { url: tabInfo.originalUrl });
@@ -188,7 +210,7 @@ chrome.webNavigation.onCreatedNavigationTarget.addListener(async (details) => {
     const tu = t.url || t.pendingUrl || details.url;
     if (!isWebUrl(tu)) return;
     const target = new URL(tu);
-    if (!isSameSite(src.domain, target.hostname) && !isTargetWhitelisted(target.hostname)) {
+    if (!isSameSite(src.domain, target.hostname) && !isTargetWhitelisted(target.hostname, tu)) {
       logBlocked(details.sourceTabId, tu, 'new tab (onCreatedNavigationTarget)');
       chrome.tabs.remove(details.tabId);
     }

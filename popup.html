@@ -37,82 +37,97 @@
       <button class="clear-btn" id="clearLogBtn" title="Xóa log">🗑️</button>
     </div>
 
-    <!-- Per-Site Options -->
-    <div class="section">
-      <h2 class="section-title">⚙️ Cấu hình cho trang này
-        <button class="reset-site-btn" id="resetSiteBtn" title="Dùng cấu hình mặc định">↩ Reset</button>
-      </h2>
-      <div class="option-row">
-        <div class="option-info">
-          <span class="option-name">Chặn Popup / Tab mới</span>
-          <span class="option-desc">window.open, target="_blank"</span>
+    <!-- Tab Navigation -->
+    <div class="tabs">
+      <button class="tab-btn active" data-tab="tab-redirect">🚫 Chặn Redirect</button>
+      <button class="tab-btn" data-tab="tab-element">🧹 Chặn Element</button>
+      <button class="tab-btn" id="openOptionsBtn" title="Mở trang cài đặt Full">⚙️ Full</button>
+    </div>
+
+    <!-- Main Content Container -->
+    <div class="tab-content" id="tab-redirect">
+      <!-- Per-Site Options -->
+      <div class="section">
+        <h2 class="section-title">⚙️ Cấu hình cho trang này
+          <button class="reset-site-btn" id="resetSiteBtn" title="Dùng cấu hình mặc định">↩ Reset</button>
+        </h2>
+        <div class="option-row">
+          <div class="option-info">
+            <span class="option-name">Chặn Popup / Tab mới</span>
+            <span class="option-desc">window.open, target="_blank"</span>
+          </div>
+          <label class="toggle-switch small">
+            <input type="checkbox" id="blockPopups" checked>
+            <span class="slider"></span>
+          </label>
         </div>
-        <label class="toggle-switch small">
-          <input type="checkbox" id="blockPopups" checked>
-          <span class="slider"></span>
-        </label>
-      </div>
-      <div class="option-row">
-        <div class="option-info">
-          <span class="option-name">Chặn Redirect</span>
-          <span class="option-desc">location.href, meta refresh, 302</span>
+        <div class="option-row">
+          <div class="option-info">
+            <span class="option-name">Chặn Redirect</span>
+            <span class="option-desc">location.href, meta refresh, 302</span>
+          </div>
+          <label class="toggle-switch small">
+            <input type="checkbox" id="blockRedirects" checked>
+            <span class="slider"></span>
+          </label>
         </div>
-        <label class="toggle-switch small">
-          <input type="checkbox" id="blockRedirects" checked>
-          <span class="slider"></span>
-        </label>
-      </div>
-      <div class="option-row">
-        <div class="option-info">
-          <span class="option-name">Chặn JS tricks</span>
-          <span class="option-desc">createElement.click, eval, document.write</span>
+        <div class="option-row">
+          <div class="option-info">
+            <span class="option-name">Chặn JS tricks</span>
+            <span class="option-desc">createElement.click, eval, document.write</span>
+          </div>
+          <label class="toggle-switch small">
+            <input type="checkbox" id="blockJS" checked>
+            <span class="slider"></span>
+          </label>
         </div>
-        <label class="toggle-switch small">
-          <input type="checkbox" id="blockJS" checked>
-          <span class="slider"></span>
-        </label>
+        <div class="site-config-note" id="siteConfigNote" style="display:none">
+          <span>⚡ Đang dùng cấu hình riêng cho trang này</span>
+        </div>
       </div>
-      <div class="site-config-note" id="siteConfigNote" style="display:none">
-        <span>⚡ Đang dùng cấu hình riêng cho trang này</span>
+
+      <!-- Source Whitelist -->
+      <div class="section">
+        <h2 class="section-title">🔗 Trang Nguồn (mở link đi đâu cũng được)</h2>
+        <div class="add-domain">
+          <input type="text" id="sourceInput" placeholder="vd: google.com" autocomplete="off">
+          <button id="addSourceBtn">+ Thêm</button>
+        </div>
+        <div class="whitelist-container" id="sourceContainer">
+          <div class="empty-state" id="emptySource">
+            <span>Chưa có domain nào</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Target Whitelist -->
+      <div class="section">
+        <h2 class="section-title">🎯 Trang Đích (luôn cho phép tới đây)</h2>
+        <div class="add-domain">
+          <input type="text" id="targetInput" placeholder="vd: facebook.com" autocomplete="off">
+          <button id="addTargetBtn">+ Thêm</button>
+        </div>
+        <div class="whitelist-container" id="targetContainer">
+          <div class="empty-state" id="emptyTarget">
+            <span>Chưa có domain nào</span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Blocked Log -->
+      <div class="section">
+        <h2 class="section-title">🚫 Log đã chặn</h2>
+        <div class="log-container" id="logContainer">
+          <div class="empty-state" id="emptyLog">
+            <span>Chưa chặn gì trên trang này</span>
+          </div>
+        </div>
       </div>
     </div>
 
-    <!-- Source Whitelist -->
-    <div class="section">
-      <h2 class="section-title">🔗 Trang Nguồn (mở link đi đâu cũng được)</h2>
-      <div class="add-domain">
-        <input type="text" id="sourceInput" placeholder="vd: google.com" autocomplete="off">
-        <button id="addSourceBtn">+ Thêm</button>
-      </div>
-      <div class="whitelist-container" id="sourceContainer">
-        <div class="empty-state" id="emptySource">
-          <span>Chưa có domain nào</span>
-        </div>
-      </div>
-    </div>
-
-    <!-- Target Whitelist -->
-    <div class="section">
-      <h2 class="section-title">🎯 Trang Đích (luôn cho phép tới đây)</h2>
-      <div class="add-domain">
-        <input type="text" id="targetInput" placeholder="vd: facebook.com" autocomplete="off">
-        <button id="addTargetBtn">+ Thêm</button>
-      </div>
-      <div class="whitelist-container" id="targetContainer">
-        <div class="empty-state" id="emptyTarget">
-          <span>Chưa có domain nào</span>
-        </div>
-      </div>
-    </div>
-
-    <!-- Blocked Log -->
-    <div class="section">
-      <h2 class="section-title">🚫 Log đã chặn</h2>
-      <div class="log-container" id="logContainer">
-        <div class="empty-state" id="emptyLog">
-          <span>Chưa chặn gì trên trang này</span>
-        </div>
-      </div>
+    <!-- Container for dynamic Element Blocker template -->
+    <div class="tab-content" id="tab-element" style="display: none;">
+      <div class="loading-state">Đang tải...</div>
     </div>
 
     <div class="footer">

@@ -161,5 +161,59 @@
     });
   });
 
+  // --- Tab Navigation & Dynamic Loading ---
+  const tabBtns = document.querySelectorAll('.tab-btn[data-tab]');
+  const tabContents = document.querySelectorAll('.tab-content');
+  const templateCache = {};
+
+  tabBtns.forEach(btn => {
+    btn.addEventListener('click', async () => {
+      // Update active button
+      tabBtns.forEach(b => b.classList.remove('active'));
+      btn.classList.add('active');
+
+      // Update active content
+      const targetId = btn.getAttribute('data-tab');
+      tabContents.forEach(tc => {
+        tc.style.display = tc.id === targetId ? 'block' : 'none';
+      });
+
+      // Load dynamic template if needed (Element Blocker)
+      if (targetId === 'tab-element') {
+        const container = document.getElementById('tab-element');
+        if (!templateCache['element-blocker']) {
+          try {
+            const res = await fetch('element-blocker.html');
+            const html = await res.text();
+            templateCache['element-blocker'] = html;
+            container.innerHTML = html;
+            
+            // Execute the scripts within the fetched HTML manually
+            const scripts = container.querySelectorAll('script');
+            scripts.forEach(oldScript => {
+              const newScript = document.createElement('script');
+              Array.from(oldScript.attributes).forEach(attr => newScript.setAttribute(attr.name, attr.value));
+              newScript.appendChild(document.createTextNode(oldScript.innerHTML));
+              oldScript.parentNode.replaceChild(newScript, oldScript);
+            });
+          } catch (e) {
+            container.innerHTML = `<div class="loading-state" style="color:var(--danger)">Lỗi khi tải giao diện: ${e.message}</div>`;
+          }
+        }
+      }
+    });
+  });
+
+  const openOptionsBtn = document.getElementById('openOptionsBtn');
+  if (openOptionsBtn) {
+    openOptionsBtn.addEventListener('click', () => {
+      if (chrome.runtime.openOptionsPage) {
+        chrome.runtime.openOptionsPage();
+      } else {
+        window.open(chrome.runtime.getURL('options.html'));
+      }
+    });
+  }
+
   init();
 })();

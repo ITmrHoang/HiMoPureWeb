@@ -226,6 +226,50 @@ body::-webkit-scrollbar-thumb {
   background: rgba(231, 76, 60, 0.3);
 }
 
+/* --- Tabs --- */
+
+.tabs {
+  display: flex;
+  background: var(--bg-secondary);
+  border-bottom: 1px solid var(--border);
+}
+
+.tab-btn {
+  flex: 1;
+  padding: 10px 0;
+  background: transparent;
+  border: none;
+  border-bottom: 2px solid transparent;
+  color: var(--text-secondary);
+  font-size: 12px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: var(--transition);
+}
+
+.tab-btn:hover {
+  color: var(--text-primary);
+  background: rgba(255, 255, 255, 0.05);
+}
+
+.tab-btn.active {
+  color: var(--accent-light);
+  border-bottom: 2px solid var(--accent);
+  background: rgba(108, 92, 231, 0.1);
+}
+
+#openOptionsBtn {
+  flex: 0.5;
+  border-left: 1px solid var(--border);
+}
+
+.loading-state {
+  text-align: center;
+  padding: 20px;
+  color: var(--text-muted);
+  font-style: italic;
+}
+
 /* --- Section --- */
 
 .section {
