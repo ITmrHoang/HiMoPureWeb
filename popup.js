@@ -47,12 +47,12 @@
       $blockedCount.textContent = blockedCount || 0;
 
       // Hiển thị effective config (đã merge global + per-site)
-      $enabled.checked = siteConfig.enabled;
+      $enabled.checked = config.enabled;
       $blockPopups.checked = siteConfig.blockPopups;
       $blockRedirects.checked = siteConfig.blockRedirects;
       $blockJS.checked = siteConfig.blockJS;
 
-      if (!siteConfig.enabled) $container.classList.add('disabled');
+      if (!config.enabled) $container.classList.add('disabled');
       if (siteOverride) $siteConfigNote.style.display = 'block';
 
       // Render 2 danh sách
@@ -107,7 +107,10 @@
   // --- Toggle events ---
   $enabled.addEventListener('change', () => {
     $container.classList.toggle('disabled', !$enabled.checked);
-    saveSite('enabled', $enabled.checked);
+    chrome.runtime.sendMessage({
+      type: 'SET_GLOBAL_CONFIG',
+      config: { enabled: $enabled.checked }
+    });
   });
   $blockPopups.addEventListener('change', () => saveSite('blockPopups', $blockPopups.checked));
   $blockRedirects.addEventListener('change', () => saveSite('blockRedirects', $blockRedirects.checked));

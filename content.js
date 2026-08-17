@@ -10,8 +10,17 @@
 
   let currentConfig = {
     enabled: true,
-    sourceWhitelist: [],
-    targetWhitelist: [],
+    sourceWhitelist: [
+      'google.com', 'google.com.vn', 'bing.com', 'facebook.com', 'youtube.com', 'duckduckgo.com', 'yahoo.com',
+      'cloudflare.com', 'hcaptcha.com', 'recaptcha.net', 'microsoft.com', 'microsoftonline.com', 'live.com',
+      'apple.com', 'github.com', 'x.com', 'twitter.com', 'auth0.com', 'okta.com', 'discord.com'
+    ],
+    targetWhitelist: [
+      'googleapis.com', 'gstatic.com', 'cloudflare.com', 'hcaptcha.com', 'recaptcha.net',
+      'unpkg.com', 'jsdelivr.net', 'fbcdn.net', 'facebook.com', 'youtube.com', 'google.com', 'google.com.vn',
+      'googleusercontent.com', 'microsoft.com', 'microsoftonline.com', 'live.com', 'office.com',
+      'apple.com', 'github.com', 'x.com', 'twitter.com', 'auth0.com', 'okta.com', 'discord.com'
+    ],
     blockPopups: true,
     blockRedirects: true,
     blockJS: true,
@@ -104,12 +113,7 @@
   try {
     chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
       if (msg.type === 'CONFIG_UPDATED') {
-        currentConfig = { ...currentConfig, ...msg.config };
-        // Relay sang MAIN world
-        window.postMessage({
-          type: '__BLOCK_POPUP_CONFIG__',
-          config: currentConfig
-        }, '*');
+        loadAndRelayConfig();
         sendResponse({ ok: true });
       }
     });

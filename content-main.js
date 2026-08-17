@@ -9,8 +9,17 @@
 
   const _config = {
     enabled: true,
-    sourceWhitelist: ['google.com', 'google.com.vn', 'bing.com', 'facebook.com', 'youtube.com', 'duckduckgo.com', 'yahoo.com'],
-    targetWhitelist: [],
+    sourceWhitelist: [
+      'google.com', 'google.com.vn', 'bing.com', 'facebook.com', 'youtube.com', 'duckduckgo.com', 'yahoo.com',
+      'cloudflare.com', 'hcaptcha.com', 'recaptcha.net', 'microsoft.com', 'microsoftonline.com', 'live.com',
+      'apple.com', 'github.com', 'x.com', 'twitter.com', 'auth0.com', 'okta.com', 'discord.com'
+    ],
+    targetWhitelist: [
+      'googleapis.com', 'gstatic.com', 'cloudflare.com', 'hcaptcha.com', 'recaptcha.net',
+      'unpkg.com', 'jsdelivr.net', 'fbcdn.net', 'facebook.com', 'youtube.com', 'google.com', 'google.com.vn',
+      'googleusercontent.com', 'microsoft.com', 'microsoftonline.com', 'live.com', 'office.com',
+      'apple.com', 'github.com', 'x.com', 'twitter.com', 'auth0.com', 'okta.com', 'discord.com'
+    ],
     blockPopups: true, blockRedirects: true, blockJS: true,
     currentDomain: location.hostname
   };
@@ -80,24 +89,8 @@
     return _eval.call(this, code);
   };
 
-  // 3. document.write (blockJS)
-  const _write = document.write, _writeln = document.writeln;
-  function filterMeta(html) {
-    if (!_config.enabled || !_config.blockJS || typeof html !== 'string') return html;
-    const pat = /<meta\s+http-equiv\s*=\s*["']?refresh["']?\s+content\s*=\s*["']([^"']*)["']/gi;
-    let m; while ((m = pat.exec(html)) !== null) {
-      const u = m[1].match(/url\s*=\s*(.+)/i);
-      if (u) { const t = u[1].trim().replace(/["';]/g, ''); if (!isAllowedUrl(t)) { notifyBlocked(t, 'document.write(meta refresh)'); html = html.replace(m[0], ''); } }
-    } return html;
-  }
-  document.write = function (...args) {
-    if (!_config.enabled) return _write.apply(this, args);
-    return _write.apply(this, args.map(filterMeta));
-  };
-  document.writeln = function (...args) {
-    if (!_config.enabled) return _writeln.apply(this, args);
-    return _writeln.apply(this, args.map(filterMeta));
-  };
+  // 3. Đã xóa bỏ override document.write/writeln để không bị Chrome báo lỗi (Cảnh báo vàng).
+  // Việc chặn <meta refresh> sẽ được xử lý hoàn toàn bởi MutationObserver bên content.js.
 
   // 4. createElement('a').click() (blockJS)
   const _create = document.createElement;

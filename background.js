@@ -10,12 +10,20 @@ const DEFAULT_CONFIG = {
   enabled: true,
   sourceWhitelist: [   // Trang nguồn: đứng ở đây mở link đi đâu cũng OK
     'google.com', 'google.com.vn', 'bing.com',
-    'facebook.com', 'youtube.com', 'duckduckgo.com', 'yahoo.com'
+    'facebook.com', 'youtube.com', 'duckduckgo.com', 'yahoo.com',
+    'cloudflare.com', 'hcaptcha.com', 'recaptcha.net',
+    'microsoft.com', 'microsoftonline.com', 'live.com',
+    'apple.com', 'github.com', 'x.com', 'twitter.com',
+    'auth0.com', 'okta.com', 'discord.com'
   ],
-  // Trang đích: luôn được phép mở từ bất kỳ đâu
-  targetWhitelist: ['googleapis.com', 'gstatic.com', 'cloudflare.com',
+  // Trang đích: luôn được phép mở từ bất kỳ đâu (SSO, xác thực, CDN, thư viện...)
+  targetWhitelist: [
+    'googleapis.com', 'gstatic.com', 'cloudflare.com', 'hcaptcha.com', 'recaptcha.net',
     'unpkg.com', 'jsdelivr.net', // thư viện js mã nguồn mở
-    'fbcdn.net', 'facebook.com', 'youtube.com', 'google.com', 'googleusercontent.com'],
+    'fbcdn.net', 'facebook.com', 'youtube.com', 'google.com', 'google.com.vn',
+    'googleusercontent.com', 'microsoft.com', 'microsoftonline.com', 'live.com', 'office.com',
+    'apple.com', 'github.com', 'x.com', 'twitter.com', 'auth0.com', 'okta.com', 'discord.com'
+  ],
   blockPopups: true,
   blockRedirects: true,
   blockJS: true
@@ -228,6 +236,14 @@ chrome.runtime.onMessage.addListener((msg, sender, sendResponse) => {
   const tabId = sender.tab?.id;
 
   switch (msg.type) {
+    case 'SET_GLOBAL_CONFIG': {
+      Object.assign(globalConfig, msg.config);
+      saveConfig();
+      broadcastConfig();
+      sendResponse({ ok: true });
+      break;
+    }
+
     case 'BLOCKED':
       if (tabId) logBlocked(tabId, msg.url, msg.method);
       sendResponse({ ok: true });
