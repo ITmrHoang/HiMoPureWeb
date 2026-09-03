@@ -12,12 +12,32 @@
     enabled: true,
     sourceWhitelist: [
       'google.com', 'google.com.vn', 'bing.com', 'facebook.com', 'youtube.com', 'duckduckgo.com', 'yahoo.com',
-      'cloudflare.com', 'hcaptcha.com', 'recaptcha.net', 'microsoft.com', 'microsoftonline.com', 'live.com',
+      // Dịch vụ xác thực, chống DDoS, Bot & Captcha
+      'cloudflare.com', 'challenges.cloudflare.com', 'cfturnstile.com', 'cloudflareinsights.com', 'cf-chl-turnstile.net',
+      'ddos-guard.net', 'ddos-guard.biz',
+      'hcaptcha.com', 'recaptcha.net', 'datadome.co', 'kasada.io',
+      'incapsula.com', 'imperva.com', 'sucuri.net',
+      'arkoselabs.com', 'funcaptcha.com', 'geetest.com', 'geevisit.com',
+      'awswaf.com', 'akamai.com', 'akamaized.net', 'qrator.net', 'stormwall.pro',
+      'fastly.net', 'cleantalk.org', 'yunaq.com', 'anquan.org', 'blazingfast.io',
+      // Dịch vụ SSO & Tài khoản phổ biến
+      'microsoft.com', 'microsoftonline.com', 'live.com',
       'apple.com', 'github.com', 'x.com', 'twitter.com', 'auth0.com', 'okta.com', 'discord.com'
     ],
     targetWhitelist: [
-      'googleapis.com', 'gstatic.com', 'cloudflare.com', 'hcaptcha.com', 'recaptcha.net',
-      'unpkg.com', 'jsdelivr.net', 'fbcdn.net', 'facebook.com', 'youtube.com', 'google.com', 'google.com.vn',
+      'googleapis.com', 'gstatic.com',
+      // Dịch vụ xác thực, chống DDoS, Bot & Captcha
+      'cloudflare.com', 'challenges.cloudflare.com', 'cfturnstile.com', 'cloudflareinsights.com', 'cf-chl-turnstile.net',
+      'ddos-guard.net', 'ddos-guard.biz',
+      'hcaptcha.com', 'recaptcha.net', 'datadome.co', 'kasada.io',
+      'incapsula.com', 'imperva.com', 'sucuri.net',
+      'arkoselabs.com', 'funcaptcha.com', 'geetest.com', 'geevisit.com',
+      'awswaf.com', 'akamai.com', 'akamaized.net', 'qrator.net', 'stormwall.pro',
+      'fastly.net', 'cleantalk.org', 'yunaq.com', 'anquan.org', 'blazingfast.io',
+      // Thư viện JS & CDN
+      'unpkg.com', 'jsdelivr.net', 'cdnjs.cloudflare.com',
+      // Dịch vụ phổ biến
+      'fbcdn.net', 'facebook.com', 'youtube.com', 'google.com', 'google.com.vn',
       'googleusercontent.com', 'microsoft.com', 'microsoftonline.com', 'live.com', 'office.com',
       'apple.com', 'github.com', 'x.com', 'twitter.com', 'auth0.com', 'okta.com', 'discord.com'
     ],
@@ -28,6 +48,72 @@
   };
 
   // --- Helpers ---
+
+  function isChallengePage() {
+    try {
+      const pathAndSearch = (location.pathname + location.search).toLowerCase();
+      if (
+        pathAndSearch.includes('/cdn-cgi/challenge-platform/') ||
+        pathAndSearch.includes('__cf_chl_') ||
+        pathAndSearch.includes('cf_chl_') ||
+        pathAndSearch.includes('ddg_challenge')
+      ) {
+        return true;
+      }
+      const title = (document.title || '').toLowerCase();
+      if (
+        title.includes('just a moment...') ||
+        title.includes('checking your browser') ||
+        title.includes('attention required! | cloudflare') ||
+        title.includes('ddos-guard') ||
+        title.includes('security check')
+      ) {
+        return true;
+      }
+      if (
+        document.getElementById('challenge-form') ||
+        document.getElementById('challenge-stage') ||
+        document.getElementById('challenge-running') ||
+        document.getElementById('challenge-spinner') ||
+        document.getElementById('challenge-error-title') ||
+        document.getElementById('cf-wrapper') ||
+        document.getElementById('cf-content') ||
+        document.getElementById('ddg-captcha')
+      ) {
+        return true;
+      }
+    } catch (e) {}
+    return false;
+  }
+
+  function isSecurityOrChallengeIframe(iframe, src) {
+    if (!iframe) return false;
+    const s = (src || iframe.src || iframe.getAttribute('src') || '').toLowerCase();
+    const id = (iframe.id || '').toLowerCase();
+    const cls = (iframe.className || '').toString().toLowerCase();
+    const title = (iframe.title || '').toLowerCase();
+    const name = (iframe.name || '').toLowerCase();
+
+    // 1. Kiểm tra URL/src của iframe
+    const challengeKeywords = [
+      'cloudflare', 'challenges.cloudflare', 'turnstile', 'cfturnstile',
+      'challenge-platform', 'recaptcha', 'google.com/recaptcha',
+      'hcaptcha', 'datadome', 'kasada', 'arkoselabs', 'funcaptcha',
+      'ddos-guard', 'imperva', 'incapsula', 'sucuri', 'awswaf', 'geetest'
+    ];
+    if (challengeKeywords.some(kw => s.includes(kw))) return true;
+
+    // 2. Kiểm tra attributes (id, class, title, name)
+    const attrKeywords = [
+      'cf-chl', 'turnstile', 'challenge', 'captcha', 'recaptcha',
+      'hcaptcha', 'datadome', 'ddg-captcha', 'security'
+    ];
+    if (attrKeywords.some(kw => id.includes(kw) || cls.includes(kw) || title.includes(kw) || name.includes(kw))) {
+      return true;
+    }
+
+    return false;
+  }
 
   function getRootDomain(hostname) {
     if (!hostname) return '';
@@ -124,6 +210,7 @@
   // --- MutationObserver: chặn <meta http-equiv="refresh"> ---
 
   function removeExternalMetaRefresh(root) {
+    if (isChallengePage()) return;
     const metas = root.querySelectorAll('meta[http-equiv="refresh"]');
     metas.forEach(meta => {
       const content = meta.getAttribute('content') || '';
@@ -158,6 +245,7 @@
   // --- MutationObserver: phát hiện CSS overlay tricks ---
 
   function detectOverlayLinks(root) {
+    if (isChallengePage()) return;
     const links = root.querySelectorAll('a');
     links.forEach(link => {
       const style = window.getComputedStyle(link);
@@ -185,9 +273,11 @@
   // --- MutationObserver: phát hiện <iframe> redirect tricks ---
 
   function checkIframes(root) {
+    if (isChallengePage()) return;
     const iframes = root.querySelectorAll('iframe');
     iframes.forEach(iframe => {
       const src = iframe.src || iframe.getAttribute('src');
+      if (isSecurityOrChallengeIframe(iframe, src)) return;
       if (src && isExternalUrl(src)) {
         // Kiểm tra iframe ẩn (dùng để redirect)
         const style = window.getComputedStyle(iframe);

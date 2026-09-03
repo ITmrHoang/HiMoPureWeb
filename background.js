@@ -11,15 +11,33 @@ const DEFAULT_CONFIG = {
   sourceWhitelist: [   // Trang nguồn: đứng ở đây mở link đi đâu cũng OK
     'google.com', 'google.com.vn', 'bing.com',
     'facebook.com', 'youtube.com', 'duckduckgo.com', 'yahoo.com',
-    'cloudflare.com', 'hcaptcha.com', 'recaptcha.net',
+    // Dịch vụ xác thực, chống DDoS, Bot & Captcha
+    'cloudflare.com', 'challenges.cloudflare.com', 'cfturnstile.com', 'cloudflareinsights.com', 'cf-chl-turnstile.net',
+    'ddos-guard.net', 'ddos-guard.biz',
+    'hcaptcha.com', 'recaptcha.net', 'datadome.co', 'kasada.io',
+    'incapsula.com', 'imperva.com', 'sucuri.net',
+    'arkoselabs.com', 'funcaptcha.com', 'geetest.com', 'geevisit.com',
+    'awswaf.com', 'akamai.com', 'akamaized.net', 'qrator.net', 'stormwall.pro',
+    'fastly.net', 'cleantalk.org', 'yunaq.com', 'anquan.org', 'blazingfast.io',
+    // Dịch vụ SSO & Tài khoản phổ biến
     'microsoft.com', 'microsoftonline.com', 'live.com',
     'apple.com', 'github.com', 'x.com', 'twitter.com',
     'auth0.com', 'okta.com', 'discord.com'
   ],
   // Trang đích: luôn được phép mở từ bất kỳ đâu (SSO, xác thực, CDN, thư viện...)
   targetWhitelist: [
-    'googleapis.com', 'gstatic.com', 'cloudflare.com', 'hcaptcha.com', 'recaptcha.net',
-    'unpkg.com', 'jsdelivr.net', // thư viện js mã nguồn mở
+    'googleapis.com', 'gstatic.com',
+    // Dịch vụ xác thực, chống DDoS, Bot & Captcha
+    'cloudflare.com', 'challenges.cloudflare.com', 'cfturnstile.com', 'cloudflareinsights.com', 'cf-chl-turnstile.net',
+    'ddos-guard.net', 'ddos-guard.biz',
+    'hcaptcha.com', 'recaptcha.net', 'datadome.co', 'kasada.io',
+    'incapsula.com', 'imperva.com', 'sucuri.net',
+    'arkoselabs.com', 'funcaptcha.com', 'geetest.com', 'geevisit.com',
+    'awswaf.com', 'akamai.com', 'akamaized.net', 'qrator.net', 'stormwall.pro',
+    'fastly.net', 'cleantalk.org', 'yunaq.com', 'anquan.org', 'blazingfast.io',
+    // Thư viện JS & CDN
+    'unpkg.com', 'jsdelivr.net', 'cdnjs.cloudflare.com',
+    // Dịch vụ phổ biến
     'fbcdn.net', 'facebook.com', 'youtube.com', 'google.com', 'google.com.vn',
     'googleusercontent.com', 'microsoft.com', 'microsoftonline.com', 'live.com', 'office.com',
     'apple.com', 'github.com', 'x.com', 'twitter.com', 'auth0.com', 'okta.com', 'discord.com'
@@ -39,6 +57,42 @@ const HIDDEN_TARGET_WHITELIST = [
 ];
 
 // --- Helpers ---
+
+function isChallengeUrl(urlStr) {
+  if (!urlStr) return false;
+  try {
+    const u = new URL(urlStr);
+    const pathAndQuery = (u.pathname + u.search).toLowerCase();
+    if (
+      pathAndQuery.includes('/cdn-cgi/challenge-platform/') ||
+      pathAndQuery.includes('__cf_chl_') ||
+      pathAndQuery.includes('cf_chl_') ||
+      pathAndQuery.includes('ddg_challenge') ||
+      pathAndQuery.includes('turnstile') ||
+      pathAndQuery.includes('recaptcha') ||
+      pathAndQuery.includes('hcaptcha')
+    ) {
+      return true;
+    }
+    const host = u.hostname.toLowerCase();
+    if (
+      host.includes('cloudflare') ||
+      host.includes('cfturnstile') ||
+      host.includes('ddos-guard') ||
+      host.includes('hcaptcha') ||
+      host.includes('recaptcha') ||
+      host.includes('datadome') ||
+      host.includes('kasada') ||
+      host.includes('arkoselabs') ||
+      host.includes('sucuri') ||
+      host.includes('incapsula') ||
+      host.includes('imperva')
+    ) {
+      return true;
+    }
+  } catch (e) {}
+  return false;
+}
 
 function getRootDomain(hostname) {
   if (!hostname) return '';
@@ -121,18 +175,31 @@ async function loadConfig() {
   ]);
   globalConfig.enabled = data.enabled !== false;
 
+  let needSave = false;
   // Nối (merge) các domain mặc định mới thêm vào với dữ liệu đã lưu trong storage
   if (data.sourceWhitelist) {
-    globalConfig.sourceWhitelist = Array.from(new Set([...DEFAULT_CONFIG.sourceWhitelist, ...data.sourceWhitelist]));
+    const mergedSource = Array.from(new Set([...DEFAULT_CONFIG.sourceWhitelist, ...data.sourceWhitelist]));
+    if (mergedSource.length !== data.sourceWhitelist.length) needSave = true;
+    globalConfig.sourceWhitelist = mergedSource;
+  } else {
+    needSave = true;
   }
   if (data.targetWhitelist) {
-    globalConfig.targetWhitelist = Array.from(new Set([...DEFAULT_CONFIG.targetWhitelist, ...data.targetWhitelist]));
+    const mergedTarget = Array.from(new Set([...DEFAULT_CONFIG.targetWhitelist, ...data.targetWhitelist]));
+    if (mergedTarget.length !== data.targetWhitelist.length) needSave = true;
+    globalConfig.targetWhitelist = mergedTarget;
+  } else {
+    needSave = true;
   }
 
   globalConfig.blockPopups = data.blockPopups !== false;
   globalConfig.blockRedirects = data.blockRedirects !== false;
   globalConfig.blockJS = data.blockJS !== false;
   siteConfigs = data.siteConfigs || {};
+
+  if (needSave) {
+    await saveConfig();
+  }
 }
 
 async function saveConfig() {
@@ -187,7 +254,8 @@ chrome.webNavigation.onCommitted.addListener((details) => {
 
     // Redirect / link click
     if ((isRedirect || isLink) && !userInit && cfg.enabled && cfg.blockRedirects && !safe) {
-      if (tabInfo && !isSameSite(tabInfo.domain, url.hostname) && !isTargetWhitelisted(url.hostname, details.url)) {
+      const isChallenge = isChallengeUrl(details.url) || isChallengeUrl(tabInfo?.originalUrl);
+      if (!isChallenge && tabInfo && !isSameSite(tabInfo.domain, url.hostname) && !isTargetWhitelisted(url.hostname, details.url)) {
         logBlocked(details.tabId, details.url, `redirect/link (${details.transitionType})`);
         if (tabInfo.originalUrl && tabInfo.originalUrl !== 'about:blank') {
           chrome.tabs.update(details.tabId, { url: tabInfo.originalUrl });
@@ -218,7 +286,7 @@ chrome.webNavigation.onCreatedNavigationTarget.addListener(async (details) => {
     const tu = t.url || t.pendingUrl || details.url;
     if (!isWebUrl(tu)) return;
     const target = new URL(tu);
-    if (!isSameSite(src.domain, target.hostname) && !isTargetWhitelisted(target.hostname, tu)) {
+    if (!isChallengeUrl(tu) && !isSameSite(src.domain, target.hostname) && !isTargetWhitelisted(target.hostname, tu)) {
       logBlocked(details.sourceTabId, tu, 'new tab (onCreatedNavigationTarget)');
       chrome.tabs.remove(details.tabId);
     }

@@ -11,12 +11,32 @@
     enabled: true,
     sourceWhitelist: [
       'google.com', 'google.com.vn', 'bing.com', 'facebook.com', 'youtube.com', 'duckduckgo.com', 'yahoo.com',
-      'cloudflare.com', 'hcaptcha.com', 'recaptcha.net', 'microsoft.com', 'microsoftonline.com', 'live.com',
+      // Dịch vụ xác thực, chống DDoS, Bot & Captcha
+      'cloudflare.com', 'challenges.cloudflare.com', 'cfturnstile.com', 'cloudflareinsights.com', 'cf-chl-turnstile.net',
+      'ddos-guard.net', 'ddos-guard.biz',
+      'hcaptcha.com', 'recaptcha.net', 'datadome.co', 'kasada.io',
+      'incapsula.com', 'imperva.com', 'sucuri.net',
+      'arkoselabs.com', 'funcaptcha.com', 'geetest.com', 'geevisit.com',
+      'awswaf.com', 'akamai.com', 'akamaized.net', 'qrator.net', 'stormwall.pro',
+      'fastly.net', 'cleantalk.org', 'yunaq.com', 'anquan.org', 'blazingfast.io',
+      // Dịch vụ SSO & Tài khoản phổ biến
+      'microsoft.com', 'microsoftonline.com', 'live.com',
       'apple.com', 'github.com', 'x.com', 'twitter.com', 'auth0.com', 'okta.com', 'discord.com'
     ],
     targetWhitelist: [
-      'googleapis.com', 'gstatic.com', 'cloudflare.com', 'hcaptcha.com', 'recaptcha.net',
-      'unpkg.com', 'jsdelivr.net', 'fbcdn.net', 'facebook.com', 'youtube.com', 'google.com', 'google.com.vn',
+      'googleapis.com', 'gstatic.com',
+      // Dịch vụ xác thực, chống DDoS, Bot & Captcha
+      'cloudflare.com', 'challenges.cloudflare.com', 'cfturnstile.com', 'cloudflareinsights.com', 'cf-chl-turnstile.net',
+      'ddos-guard.net', 'ddos-guard.biz',
+      'hcaptcha.com', 'recaptcha.net', 'datadome.co', 'kasada.io',
+      'incapsula.com', 'imperva.com', 'sucuri.net',
+      'arkoselabs.com', 'funcaptcha.com', 'geetest.com', 'geevisit.com',
+      'awswaf.com', 'akamai.com', 'akamaized.net', 'qrator.net', 'stormwall.pro',
+      'fastly.net', 'cleantalk.org', 'yunaq.com', 'anquan.org', 'blazingfast.io',
+      // Thư viện JS & CDN
+      'unpkg.com', 'jsdelivr.net', 'cdnjs.cloudflare.com',
+      // Dịch vụ phổ biến
+      'fbcdn.net', 'facebook.com', 'youtube.com', 'google.com', 'google.com.vn',
       'googleusercontent.com', 'microsoft.com', 'microsoftonline.com', 'live.com', 'office.com',
       'apple.com', 'github.com', 'x.com', 'twitter.com', 'auth0.com', 'okta.com', 'discord.com'
     ],
@@ -32,20 +52,88 @@
     return list.some(d => { const w = getRootDomain(d); return hostname === d || root === w; });
   }
 
-  // ★ Kiểm tra ngay từ đầu: nếu trang hiện tại là trang nguồn tin cậy
+  // Nhận diện trang xác thực chống DDoS / Bot (Cloudflare Turnstile, DDoS-Guard...)
+  function isChallengePage() {
+    try {
+      const pathAndSearch = (location.pathname + location.search).toLowerCase();
+      if (
+        pathAndSearch.includes('/cdn-cgi/challenge-platform/') ||
+        pathAndSearch.includes('__cf_chl_') ||
+        pathAndSearch.includes('cf_chl_') ||
+        pathAndSearch.includes('ddg_challenge')
+      ) {
+        return true;
+      }
+      const title = (document.title || '').toLowerCase();
+      if (
+        title.includes('just a moment...') ||
+        title.includes('checking your browser') ||
+        title.includes('attention required! | cloudflare') ||
+        title.includes('ddos-guard') ||
+        title.includes('security check')
+      ) {
+        return true;
+      }
+      if (
+        document.getElementById('challenge-form') ||
+        document.getElementById('challenge-stage') ||
+        document.getElementById('challenge-running') ||
+        document.getElementById('challenge-spinner') ||
+        document.getElementById('challenge-error-title') ||
+        document.getElementById('cf-wrapper') ||
+        document.getElementById('cf-content') ||
+        document.getElementById('ddg-captcha') ||
+        document.querySelector('.cf-turnstile, [data-turnstile], iframe[src*="challenges.cloudflare.com"]')
+      ) {
+        return true;
+      }
+    } catch (e) {}
+    return false;
+  }
+
+  // ★ Kiểm tra ngay từ đầu: nếu trang hiện tại là trang nguồn tin cậy HOẶC trang xác thực
   //   → KHÔNG override bất cứ hàm nào, không gắn event listener nào
   //   → Extension hoàn toàn vô hình, 0% overhead, trang chạy y như gốc
   const _isSourceTrusted = matchList(_config.currentDomain, _config.sourceWhitelist);
 
-  if (_isSourceTrusted) {
+  if (_isSourceTrusted || isChallengePage()) {
     // Chỉ lắng nghe config update (nhẹ, không ảnh hưởng hiệu năng)
     window.addEventListener('message', function (e) {
       if (e.source !== window || e.data?.type !== '__BLOCK_POPUP_CONFIG__') return;
       Object.assign(_config, e.data.config);
     });
-    console.log('%c[BlockPopup] 🛡️ MAIN world — Trusted source, skipping overrides', 'color:#2ecc71;font-weight:bold;font-size:12px;');
+    console.log('%c[BlockPopup] 🛡️ MAIN world — Trusted source or challenge page, skipping overrides', 'color:#2ecc71;font-weight:bold;font-size:12px;');
     return; // ← THOÁT NGAY, không chạy bất cứ thứ gì bên dưới
   }
+
+  // --- Cơ chế ngụy trang hàm gốc (Stealth Native Mock) ---
+  // Tránh việc Cloudflare Bot Management kiểm tra toString() phát hiện bot
+  const _origToString = Function.prototype.toString;
+  const _nativeMap = new WeakMap();
+
+  function makeNative(targetFn, originalFn) {
+    if (typeof originalFn === 'function') {
+      try {
+        const origStr = _origToString.call(originalFn);
+        _nativeMap.set(targetFn, origStr);
+      } catch (e) {}
+    }
+    try {
+      Object.defineProperty(targetFn, 'name', { value: originalFn.name, configurable: true });
+      Object.defineProperty(targetFn, 'length', { value: originalFn.length, configurable: true });
+    } catch (e) {}
+    return targetFn;
+  }
+
+  try {
+    Function.prototype.toString = function () {
+      if (_nativeMap.has(this)) {
+        return _nativeMap.get(this);
+      }
+      return _origToString.call(this);
+    };
+    _nativeMap.set(Function.prototype.toString, _origToString.call(_origToString));
+  } catch (e) {}
 
   function isAllowedUrl(url) {
     if (!_config.enabled || !url) return true;
@@ -71,48 +159,35 @@
 
   // 1. window.open
   const _open = window.open;
-  window.open = function (...args) {
-    if (!_config.enabled) return _open.apply(this, args);
+  window.open = makeNative(function (...args) {
+    if (!_config.enabled || isChallengePage()) return _open.apply(this, args);
     const url = args[0];
     if (_config.blockPopups && !isAllowedUrl(url)) { notifyBlocked(url || '', 'window.open()'); return null; }
     return _open.apply(this, args);
-  };
+  }, _open);
 
-  // 2. eval (blockJS)
-  const _eval = window.eval;
-  window.eval = function (code) {
-    if (!_config.enabled) return _eval.call(this, code);
-    if (_config.blockJS && typeof code === 'string') {
-      const p = [/window\.open\s*\(/i, /location\s*[.=]/i, /location\.(?:href|assign|replace)\s*[=(]/i, /document\.location/i];
-      for (const r of p) { if (r.test(code)) console.warn('[BlockPopup] ⚠️ Suspicious eval:', code.substring(0, 200)); }
-    }
-    return _eval.call(this, code);
-  };
-
-  // 3. Đã xóa bỏ override document.write/writeln để không bị Chrome báo lỗi (Cảnh báo vàng).
-  // Việc chặn <meta refresh> sẽ được xử lý hoàn toàn bởi MutationObserver bên content.js.
-
-  // 4. createElement('a').click() (blockJS)
+  // 2. createElement('a').click() (blockJS)
   const _create = document.createElement;
-  document.createElement = function (...args) {
-    if (!_config.enabled) return _create.apply(this, args);
+  document.createElement = makeNative(function (...args) {
+    if (!_config.enabled || isChallengePage()) return _create.apply(this, args);
     const el = _create.apply(this, args);
     const tag = args[0];
     if (_config.blockJS && typeof tag === 'string' && tag.toLowerCase() === 'a') {
       const _click = el.click;
-      el.click = function () {
-        if (!_config.enabled) return _click.call(this);
+      el.click = makeNative(function () {
+        if (!_config.enabled || isChallengePage()) return _click.call(this);
         const href = this.href || this.getAttribute('href');
         if (href && !isAllowedUrl(href)) { notifyBlocked(href, 'createElement("a").click()'); return; }
         return _click.call(this);
-      };
+      }, _click);
     }
     return el;
-  };
+  }, _create);
 
-  // 5. Click — check domain đích
+  // 3. Click — check domain đích
   document.addEventListener('click', function (e) {
-    if (!_config.enabled) return;
+    if (!_config.enabled || isChallengePage()) return;
+    if (e.target.closest?.('#challenge-stage, #challenge-form, .cf-turnstile, [data-turnstile]')) return;
     const a = e.target.closest?.('a');
     if (!a || !a.href || isAllowedUrl(a.href)) return;
     const isNew = a.target === '_blank';
@@ -123,10 +198,12 @@
     }
   }, true);
 
-  // 6. Form submit
+  // 4. Form submit
   document.addEventListener('submit', function (e) {
-    if (!_config.enabled) return;
+    if (!_config.enabled || isChallengePage()) return;
     const f = e.target; if (f.tagName !== 'FORM' || !f.action) return;
+    // Không chặn form xác thực Cloudflare / Captcha
+    if (f.id === 'challenge-form' || f.action.includes('/cdn-cgi/') || f.action.includes('challenge')) return;
     if (isAllowedUrl(f.action)) return;
     const isNew = f.target === '_blank';
     if ((isNew && _config.blockPopups) || (!isNew && _config.blockRedirects)) {
@@ -136,10 +213,11 @@
     }
   }, true);
 
-  // 7. Mousedown/mouseup — CHỈ chặn trên click vào thẻ <a> có href ngoài
+  // 5. Mousedown/mouseup — CHỈ chặn trên click vào thẻ <a> có href ngoài
   ['mousedown', 'mouseup', 'pointerdown', 'pointerup'].forEach(ev => {
     document.addEventListener(ev, function (e) {
-      if (!_config.enabled) return;
+      if (!_config.enabled || isChallengePage()) return;
+      if (e.target.closest?.('#challenge-stage, #challenge-form, .cf-turnstile, [data-turnstile]')) return;
       const a = e.target.closest?.('a');
       if (!a || !a.href || isAllowedUrl(a.href)) return;
       const isNew = a.target === '_blank';
